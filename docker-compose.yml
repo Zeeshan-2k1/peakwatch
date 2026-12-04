@@ -1,0 +1,39 @@
+# One command runs all three services: docker compose up --build
+# Ports: backend 8400, mock IES 8401, UI 5400. Optional settings come from .env (see .env.example).
+services:
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    ports: ["8400:8400"]
+    environment:
+      DATABASE_URL: sqlite:////data/peakwatch.db
+      BPP_URI: http://mock_ies:8401          # backend -> mock, over the compose network
+      BAP_URI: http://backend:8400/ies       # mock -> backend callbacks
+      FRONTEND_ORIGIN: http://localhost:5400
+      DEMO_TIME_OF_DAY: ${DEMO_TIME_OF_DAY:-}
+      SIM_SECONDS_PER_BLOCK: ${SIM_SECONDS_PER_BLOCK:-}
+      SIM_START: ${SIM_START:-}               # set by `make up`
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
+    volumes: ["data:/data"]
+    depends_on: [mock_ies]
+    command: sh -c "python /srv/seed/seed.py && uvicorn app.main:app --host 0.0.0.0 --port 8400"
+
+  mock_ies:
+    build: { context: ., dockerfile: mock_ies/Dockerfile }
+    ports: ["8401:8401"]
+    environment:
+      DEMO_TIME_OF_DAY: ${DEMO_TIME_OF_DAY:-}
+      SIM_SECONDS_PER_BLOCK: ${SIM_SECONDS_PER_BLOCK:-}
+      SIM_START: ${SIM_START:-}
+      FRONTEND_ORIGIN: http://localhost:5400
+
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    ports: ["5400:5400"]
+    environment:
+      # The browser calls these, so they are host URLs, not compose service names.
+      VITE_API_URL: http://localhost:8400
+      VITE_MOCK_IES_URL: http://localhost:8401
+    depends_on: [backend]
+
+volumes:
+  data:

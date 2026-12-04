@@ -1,0 +1,8 @@
+# Keep host builds out of images (macOS node_modules would break the Linux container).
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+frontend/node_modules
+frontend/dist
+*.db
